@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -67,6 +66,12 @@ hr{border:0;border-top:1px solid #e8eaf0;margin:9px 0}
 .mobileAction{position:absolute;right:22px;width:66px;height:66px;border:2px solid #ffffffaa;border-radius:50%;background:#17253688;color:white;font-size:11px;font-weight:900;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
 #jumpBtn{bottom:32px}#runBtn{bottom:110px;width:58px;height:58px;right:92px}
 #mobileTip{display:none;position:absolute;left:50%;bottom:8px;transform:translateX(-50%);padding:5px 9px;border-radius:8px;background:#17253699;color:white;font-size:9px;white-space:nowrap;pointer-events:none}
+#mobileMenuWrap{display:none;position:absolute;top:10px;right:10px;z-index:7}
+#mobileMenuToggle{width:42px;height:42px;margin:0;padding:0;border:1px solid #ffffffaa;border-radius:12px;background:#172536cc;color:white;font-size:24px;line-height:1;box-shadow:0 3px 12px #0003;display:flex;align-items:center;justify-content:center}
+#mobileMenu{display:none;position:absolute;top:49px;right:0;width:178px;padding:7px;border:1px solid #ffffff88;border-radius:12px;background:#172536ee;box-shadow:0 8px 24px #0004;backdrop-filter:blur(8px)}
+#mobileMenu.open{display:block}
+#mobileMenu button{width:100%;margin:0;padding:11px 10px;border:0;border-radius:8px;background:transparent;color:white;text-align:left;font-size:11px;font-weight:800}
+#mobileMenu button:active{background:#ffffff22}
 @media(max-width:850px){
  body{overflow:hidden}
  header{height:42px;padding:0 12px}
@@ -83,6 +88,7 @@ hr{border:0;border-top:1px solid #e8eaf0;margin:9px 0}
  .controls{display:none}
  #mobileControls{display:block}
  #mobileTip{display:block}
+ #mobileMenuWrap{display:block}
  .startCard{padding:30px 20px}
  .startStats{gap:13px;margin:22px 0;font-size:8px}
  .startStats strong{font-size:13px}
@@ -93,6 +99,17 @@ hr{border:0;border-top:1px solid #e8eaf0;margin:9px 0}
  #joyKnob{left:33px;top:33px}
  .mobileAction{right:15px;width:60px;height:60px}
  #runBtn{right:82px;width:52px;height:52px}
+}
+:fullscreen body{width:100vw;height:100vh}
+:fullscreen header{display:none}
+:fullscreen main{height:100vh}
+:fullscreen .viewport{height:100vh}
+:fullscreen #mobileControls{inset:0}
+:fullscreen #mobileMenuWrap{top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+@media(max-width:850px){
+ body.mobile-immersive header{display:none}
+ body.mobile-immersive main{height:100dvh}
+ body.mobile-immersive .viewport{height:100dvh}
 }
 </style>
 </head>
@@ -109,8 +126,8 @@ hr{border:0;border-top:1px solid #e8eaf0;margin:9px 0}
    <div><strong>FREE ROAM</strong>GAME MODE</div>
    <div><strong>WASD</strong>CONTROLS</div>
   </div>
-  <button id="startGame">▶ &nbsp; START GAME</button>
-  <div class="startHint">PC: WASD · SHIFT · SPACE · DRAG TO LOOK &nbsp; | &nbsp; PHONE: JOYSTICK · RUN · JUMP · SWIPE TO LOOK</div>
+  <button id="startGame">⛶ &nbsp; ENTER FULLSCREEN &amp; PLAY</button>
+  <div class="startHint" id="startHint">PHONE: FULLSCREEN REQUIRED · JOYSTICK TO MOVE · SWIPE TO LOOK</div>
  </div>
 </div>
 
@@ -162,6 +179,7 @@ hr{border:0;border-top:1px solid #e8eaf0;margin:9px 0}
 
  <h3>CHARACTER</h3>
  <button id="resetPosition">Reset Position</button>
+  <button class="primary" id="driveToggle">🚗 Drive / Exit Vehicle (E)</button>
  <button id="rotateCharacter">Rotate 180°</button>
 </aside>
 
@@ -178,11 +196,18 @@ hr{border:0;border-top:1px solid #e8eaf0;margin:9px 0}
  <div id="loading">LOADING MODEL...</div>
 
  <div class="controls">
-  W A S D : MOVE &nbsp; | &nbsp; SHIFT : RUN
-  &nbsp; | &nbsp; SPACE : JUMP
+  W A S D : MOVE / DRIVE &nbsp; | &nbsp; E : ENTER / EXIT
+  &nbsp; | &nbsp; SHIFT : RUN / SPACE : JUMP
   &nbsp; | &nbsp; DRAG MOUSE : LOOK AROUND
  </div>
 
+ <div id="mobileMenuWrap">
+  <button id="mobileMenuToggle" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
+  <div id="mobileMenu">
+   <button id="mobileCharacterBtn" type="button">👤 &nbsp; CHANGE CHARACTER</button>
+    <button id="mobileDriveBtn" type="button">🚗 &nbsp; DRIVE / EXIT VEHICLE</button>
+  </div>
+ </div>
  <div id="mobileControls">
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div class="mobileAction" id="jumpBtn">JUMP</div>
@@ -250,11 +275,59 @@ import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 
 const $=id=>document.getElementById(id);
 let gameStarted=false;
-$('startGame').addEventListener('click',()=>{
+const mobileMenu=$('mobileMenu');
+$('mobileMenuToggle').addEventListener('click',()=>{
+ const isOpen=mobileMenu.classList.toggle('open');
+ $('mobileMenuToggle').setAttribute('aria-expanded',String(isOpen));
+});
+$('mobileCharacterBtn').addEventListener('click',()=>{
+ mobileMenu.classList.remove('open');
+ $('mobileMenuToggle').setAttribute('aria-expanded','false');
+ $('modelFile').click();
+});
+document.addEventListener('pointerdown',e=>{
+ if(!e.target.closest('#mobileMenuWrap')){
+  mobileMenu.classList.remove('open');
+  $('mobileMenuToggle').setAttribute('aria-expanded','false');
+ }
+});
+async function enterGame(){
+ const isPhone=matchMedia('(max-width: 850px), (pointer: coarse)').matches;
+ if(isPhone && !document.fullscreenElement){
+  const root=document.documentElement;
+  try{
+   if(root.requestFullscreen){
+    await root.requestFullscreen({navigationUI:'hide'});
+   }else if(root.webkitRequestFullscreen){
+    root.webkitRequestFullscreen();
+   }else{
+    $('startHint').textContent='Fullscreen is not supported in this browser. Open this game in Chrome or another browser with fullscreen support.';
+    return;
+   }
+   try{if(screen.orientation && screen.orientation.lock)await screen.orientation.lock('landscape');}catch(_){}
+  }catch(err){
+   $('startHint').textContent='Please allow fullscreen to play. Tap START GAME again and choose Fullscreen.';
+   return;
+  }
+ }
+ if(isPhone && !document.fullscreenElement && !document.webkitFullscreenElement){
+  $('startHint').textContent='Fullscreen is required on phone. Please open in a browser that supports fullscreen.';
+  return;
+ }
+ document.body.classList.add('mobile-immersive');
  gameStarted=true;
  $('startScreen').style.opacity='0';
  $('startScreen').style.transition='opacity .45s ease';
  setTimeout(()=>$('startScreen').style.display='none',460);
+}
+$('startGame').addEventListener('click',enterGame);
+document.addEventListener('fullscreenchange',()=>{
+ if(!document.fullscreenElement && matchMedia('(max-width: 850px), (pointer: coarse)').matches && gameStarted){
+  gameStarted=false;
+  $('startScreen').style.display='flex';
+  $('startScreen').style.opacity='1';
+  $('startHint').textContent='Fullscreen exited. Enter fullscreen again to continue playing.';
+ }
 });
 
 const scene=new THREE.Scene();
@@ -264,10 +337,10 @@ scene.fog=new THREE.Fog('#c8d9e8',55,230);
 const camera=new THREE.PerspectiveCamera(55,1,.1,900);
 
 const renderer=new THREE.WebGLRenderer({
- canvas:$('game'),antialias:true
+ canvas:$('game'),antialias:false
 });
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));
+renderer.shadowMap.enabled=false;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 
@@ -276,7 +349,7 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x8294a7,1.3));
 const sunlight=new THREE.DirectionalLight(0xffffff,1.5);
 sunlight.position.set(8,15,8);
 sunlight.castShadow=true;
-sunlight.shadow.mapSize.set(2048,2048);
+sunlight.shadow.mapSize.set(1024,1024);
 sunlight.shadow.camera.left=-24; sunlight.shadow.camera.right=24;
 sunlight.shadow.camera.top=24; sunlight.shadow.camera.bottom=-24;
 sunlight.shadow.bias=-0.00025;
@@ -291,7 +364,7 @@ ground.rotation.x=-Math.PI/2;
 ground.receiveShadow=true;
 scene.add(ground);
 
-const grid=new THREE.GridHelper(500,500,0x879d8b,0xb0c0b0);
+const grid=new THREE.GridHelper(500,100,0x879d8b,0xb0c0b0);
 grid.position.y=.01;
 scene.add(grid);
 
@@ -307,6 +380,8 @@ scene.add(platform);
 // Natural playground environment + physical obstacle registry.
 const cameraObstacleMeshes=[];
 const worldColliders=[];
+const climbableBuildings=[];
+let insideBuilding=null;
 const barkMat=new THREE.MeshStandardMaterial({color:'#76513a',roughness:1});
 const leafMats=[
  new THREE.MeshStandardMaterial({color:'#477b4e',roughness:1}),
@@ -374,7 +449,7 @@ const townMats={
 };
 function townBox(w,h,d,material,x,y,z){
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
- m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+ m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=false;scene.add(m);return m;
 }
 // Roads form a small street network around the existing central playground.
 townBox(500,.08,7,townMats.road,0,.02,18);
@@ -393,11 +468,18 @@ for(let q=-245;q<250;q+=7){
 }
 function makeTownBuilding(x,z,w,d,height,wall,index){
  const front=z>18?-1:1, face=front*(d/2+.045);
- townBox(w,height,d,wall,x,height/2,z);
+ // Four walls leave a real opening in the front facade.
+ const wallT=.32, doorW=1.55, doorH=2.2, frontZ=z+front*d/2;
+ townBox(w,height,wallT,wall,x,height/2,z-front*d/2+front*wallT/2);
+ townBox(w,height,wallT,wall,x,height/2,z+front*d/2-front*wallT/2);
+ townBox(wallT,height,d,wall,x-w/2+wallT/2,height/2,z);
+ townBox(wallT,height,d,wall,x+w/2-wallT/2,height/2,z);
+ townBox((w-doorW)/2,height,wallT,wall,x-(doorW/2+(w-doorW)/4),height/2,frontZ);
+ townBox((w-doorW)/2,height,wallT,wall,x+(doorW/2+(w-doorW)/4),height/2,frontZ);
+ townBox(doorW,height-doorH,wallT,wall,x,doorH+(height-doorH)/2,frontZ);
  townBox(w+.3,.28,d+.3,townMats.roof,x,height+.14,z);
  // Facade shop sign, door and windows.
  townBox(w*.58,.42,.09,[townMats.yellow,townMats.blue,townMats.peach][index%3],x,height*.76,z+face);
- townBox(.9,1.75,.12,townMats.door,x-w*.23,.88,z+face);
  for(const dx of [w*.12,w*.38]){
   townBox(1.05,1.05,.1,townMats.glass,x+dx,height*.48,z+face);
   townBox(1.12,.09,.13,townMats.dark,x+dx,height*.48,z+face);
@@ -406,7 +488,8 @@ function makeTownBuilding(x,z,w,d,height,wall,index){
  townBox(1.25,.62,1.1,townMats.dark,x+w*.22,height+.55,z-.2);
  townBox(.1,1.05,1.1,townMats.glass,x+w/2+.06,height*.48,z-d*.2);
  // A broad circular collider prevents the player entering the building volume.
- worldColliders.push({x,z,r:Math.max(w,d)*.68});
+ worldColliders.push({x,z,w:w+.5,d:d+.5,building:true});
+ climbableBuildings.push({x,z,w,d,height,front});
 }
 // Keep the central playground and plaza open; buildings sit around the outer streets.
 [
@@ -424,6 +507,104 @@ function makeTownBuilding(x,z,w,d,height,wall,index){
  [178,-112,14,13,9,townMats.blue],[-180,82,13,14,9,townMats.peach],
  [70,165,14,13,8,townMats.cream],[-72,-166,15,13,9,townMats.blue]
 ].forEach((b,i)=>makeTownBuilding(...b,i));
+
+// ===== EXPANDED CITY DISTRICTS =====
+// A broad street grid and many varied low-poly buildings inspired by the
+// colourful, dense miniature-city reference. Keep the central spawn plaza open.
+const cityRoadMat=new THREE.MeshStandardMaterial({color:'#30363c',roughness:1});
+const cityLineMat=new THREE.MeshStandardMaterial({color:'#f4e7a2',roughness:1});
+const citySidewalkMat=new THREE.MeshStandardMaterial({color:'#c5c5b7',roughness:1});
+const cityWallPalette=[
+ new THREE.MeshStandardMaterial({color:'#f2d7a2',roughness:.95}),
+ new THREE.MeshStandardMaterial({color:'#e9b8a4',roughness:.95}),
+ new THREE.MeshStandardMaterial({color:'#b9d7e5',roughness:.95}),
+ new THREE.MeshStandardMaterial({color:'#f0e7ce',roughness:.95}),
+ new THREE.MeshStandardMaterial({color:'#d6c3e8',roughness:.95}),
+ new THREE.MeshStandardMaterial({color:'#e7d0a9',roughness:.95}),
+ new THREE.MeshStandardMaterial({color:'#b9d6b2',roughness:.95})
+];
+const cityRoofPalette=[
+ new THREE.MeshStandardMaterial({color:'#b94e3f',roughness:1}),
+ new THREE.MeshStandardMaterial({color:'#526a82',roughness:1}),
+ new THREE.MeshStandardMaterial({color:'#d0a34e',roughness:1}),
+ new THREE.MeshStandardMaterial({color:'#6c7779',roughness:1})
+];
+const cityWindowMat=new THREE.MeshStandardMaterial({color:'#8fd0dc',roughness:.25,metalness:.08,emissive:'#24414a',emissiveIntensity:.12});
+function cityRand(n){const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);}
+function makeCityBlock(cx,cz,seed){
+ if(Math.hypot(cx,cz)<58)return;
+ const count=2+Math.floor(cityRand(seed)*3);
+ for(let j=0;j<count;j++){
+  const a=seed*9+j*17;
+  const x=cx+(j%2?8:-8)+(cityRand(a+1)-.5)*5;
+  const z=cz+(j<2?-7:7)+(cityRand(a+2)-.5)*5;
+  const w=6+cityRand(a+3)*5,d=6+cityRand(a+4)*5;
+  const floors=2+Math.floor(cityRand(a+5)*6);
+  const h=3.2+floors*2.05;
+  const wall=cityWallPalette[Math.floor(cityRand(a+6)*cityWallPalette.length)];
+  const roof=cityRoofPalette[Math.floor(cityRand(a+7)*cityRoofPalette.length)];
+  // Open-front building shell with a real doorway gap.
+  const wallT=.34, doorW=1.65, doorH=2.25, frontZ=z+d/2;
+  townBox(w,h,wallT,wall,x,h/2,z-d/2+wallT/2);
+  townBox(w,h,wallT,wall,x,h/2,z+d/2-wallT/2);
+  townBox(wallT,h,d,wall,x-w/2+wallT/2,h/2,z);
+  townBox(wallT,h,d,wall,x+w/2-wallT/2,h/2,z);
+  townBox((w-doorW)/2,h,wallT,wall,x-(doorW/2+(w-doorW)/4),h/2,frontZ);
+  townBox((w-doorW)/2,h,wallT,wall,x+(doorW/2+(w-doorW)/4),h/2,frontZ);
+  townBox(doorW,h-doorH,wallT,wall,x,doorH+(h-doorH)/2,frontZ);
+  townBox(w+.45,.35,d+.45,roof,x,h+.17,z);
+  // Repeated facade windows make the buildings read as proper city blocks.
+  const rows=Math.max(2,Math.floor(h/2.5));
+  const cols=Math.max(2,Math.floor(w/2.8));
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+   const wx=x-w/2+.9+c*((w-1.8)/Math.max(1,cols-1));
+   const wy=1.35+r*((h-2)/Math.max(1,rows-1));
+   const win=new THREE.Mesh(new THREE.BoxGeometry(.72,.82,.055),cityWindowMat);
+   win.position.set(wx,wy,z+d/2+.035);scene.add(win);
+   const sill=new THREE.Mesh(new THREE.BoxGeometry(.82,.09,.08),townMats.dark);
+   sill.position.set(wx,wy-.47,z+d/2+.045);scene.add(sill);
+  }
+  const door=new THREE.Mesh(new THREE.BoxGeometry(.95,1.85,.12),townMats.door);
+  door.position.set(x, .93,z+d/2+.08);scene.add(door);
+  // Rooftop detail and a sign panel.
+  const sign=new THREE.Mesh(new THREE.BoxGeometry(w*.65,.48,.12),townMats.yellow);
+  sign.position.set(x,h*.78,z+d/2+.09);scene.add(sign);
+  const rooftop=new THREE.Mesh(new THREE.BoxGeometry(1.2,.55,1),townMats.dark);
+  rooftop.position.set(x+w*.22,h+.55,z);scene.add(rooftop);
+  worldColliders.push({x,z,w:w+.5,d:d+.5,building:true});
+  climbableBuildings.push({x,z,w,d,height:h,front:1});
+ }
+ // Street trees and tiny pocket parks around each block.
+ for(let t=0;t<3;t++){
+  const tx=cx-13+t*12,tz=cz+13;
+  createTree(tx,tz,.72+cityRand(seed+t+50)*.22);
+ }
+}
+let citySeed=1;
+for(let z=-216;z<=216;z+=36){
+ for(let x=-216;x<=216;x+=36){
+  makeCityBlock(x,z,citySeed++);
+ }
+}
+// Add a connected road network across the expanded districts.
+for(let k=-234;k<=234;k+=36){
+ townBox(500,.12,7,cityRoadMat,0,.08,k);
+ townBox(7,.12,500,cityRoadMat,k,.08,0);
+ townBox(500,.035,.16,cityLineMat,0,.16,k);
+ townBox(.16,.035,500,cityLineMat,k,.16,0);
+ // Sidewalk strips along both sides of each road.
+ townBox(500,.12,1.05,citySidewalkMat,0,.13,k-4.05);
+ townBox(500,.12,1.05,citySidewalkMat,0,.13,k+4.05);
+ townBox(1.05,.12,500,citySidewalkMat,k-4.05,.13,0);
+ townBox(1.05,.12,500,citySidewalkMat,k+4.05,.13,0);
+}
+// Crosswalk bars at selected major intersections.
+for(const k of [-180,-108,-36,36,108,180]){
+ for(let i=-3;i<=3;i++){
+  townBox(.65,.035,5.2,cityLineMat,k+i*1.05,.18,k+7);
+  townBox(5.2,.035,.65,cityLineMat,k+7,.18,k+i*1.05);
+ }
+}
 // Park benches, bins, flower planters and street lamps.
 const woodTown=new THREE.MeshStandardMaterial({color:'#805b3c',roughness:1});
 const greenTown=new THREE.MeshStandardMaterial({color:'#438451',roughness:1});
@@ -604,6 +785,52 @@ addImportedTrafficCar(null,'z',1,3.5,18,-112,5.4);
 addImportedTrafficCar(null,'z',-1,3.9,18,120,5.8);
 addImportedTrafficCar(null,'x',1,3.5,-48,18,5.6);
 addImportedTrafficCar(null,'z',-1,3.3,18,65,5.4);
+
+// Player-controlled vehicle. W/S accelerate and reverse; A/D steer.
+const playerVehicle=makeTrafficCar(1);
+playerVehicle.position.set(18,0,18); // Clear central intersection: no nearby obstacle colliders.
+playerVehicle.rotation.y=0;
+scene.add(playerVehicle);
+let driving=false;
+let vehicleSpeed=0;
+let vehicleYaw=0;
+const vehicleMaxSpeed=22;
+function toggleDrive(){
+ if(!gameStarted)return;
+ if(!driving){
+  const dx=character.position.x-playerVehicle.position.x;
+  const dz=character.position.z-playerVehicle.position.z;
+  if(dx*dx+dz*dz>64){
+   playerVehicle.position.set(character.position.x,0,character.position.z);
+   vehicleYaw=character.rotation.y;
+   playerVehicle.rotation.y=vehicleYaw;
+  }
+  character.visible=false;
+  playerVelocity.set(0,0,0);
+  driving=true;
+  vehicleSpeed=0;
+  $('gameStatus').textContent='Driving • W/S accelerate • A/D steer • E exit';
+  toast('You are driving! W/S to move, A/D to steer.');
+ }else{
+  driving=false;
+  playerVelocity.set(0,0,0);
+  character.visible=true;
+  character.position.set(
+   playerVehicle.position.x+Math.sin(vehicleYaw+Math.PI/2)*2.2,
+   0,
+   playerVehicle.position.z+Math.cos(vehicleYaw+Math.PI/2)*2.2
+  );
+  vehicleSpeed=0;
+  $('gameStatus').textContent='On foot';
+  toast('Exited vehicle.');
+ }
+}
+$('driveToggle').addEventListener('click',toggleDrive);
+$('mobileDriveBtn').addEventListener('click',()=>{
+ mobileMenu.classList.remove('open');
+ $('mobileMenuToggle').setAttribute('aria-expanded','false');
+ toggleDrive();
+});
 let playerHitCooldown=0;
 let playerKnockdown=0;
 function checkTrafficImpacts(dt){
@@ -612,7 +839,7 @@ function checkTrafficImpacts(dt){
  for(const car of traffic){
   const cp=car.root.position;
   const dx=character.position.x-cp.x,dz=character.position.z-cp.z;
-  if(dx*dx+dz*dz<2.5*2.5&&playerHitCooldown<=0){
+  if(!driving && dx*dx+dz*dz<2.5*2.5&&playerHitCooldown<=0){
    const len=Math.max(.001,Math.hypot(dx,dz));
    character.position.x+=(dx/len)*1.15;character.position.z+=(dz/len)*1.15;
    playerKnockdown=1.0;playerHitCooldown=1.35;velocityY=Math.max(velocityY,1.6);
@@ -628,7 +855,7 @@ function checkTrafficImpacts(dt){
   });
  }
  // A player bump makes the pedestrian stumble, fall, then get back up.
- npcActors.forEach(npc=>{
+ if(!driving)npcActors.forEach(npc=>{
   if(npc.hitTimer>0)return;
   const dx=npc.root.position.x-character.position.x,dz=npc.root.position.z-character.position.z;
   if(dx*dx+dz*dz<.95*.95){
@@ -734,6 +961,8 @@ let modelForward=0;
 let isJumping=false;
 let velocityY=0;
 let grounded=true;
+const playerVelocity=new THREE.Vector3();
+const playerMoveTarget=new THREE.Vector3();
 let verticalVelocity=0;
 let moveState='idle';
 
@@ -794,6 +1023,8 @@ let cameraFollowSpeed=5;
 let autoCenter=true;
 let manualOrbitOffset=0;
 const cameraRaycaster=new THREE.Raycaster();
+let cameraCollisionTimer=0;
+let cachedCameraAllowedLength=0;
 const cameraDirection=new THREE.Vector3();
 const desiredCameraPosition=new THREE.Vector3();
 
@@ -1100,8 +1331,32 @@ window.addEventListener('keydown',e=>{
  }
 
  keys[e.code]=true;
+ if(e.code==='KeyE' && !e.repeat){
+  if(driving){toggleDrive();return;}
+  if(insideBuilding){
+   const b=insideBuilding;
+   character.position.set(b.x,0,b.z+b.front*(b.d/2+2.1));
+   insideBuilding=null;
+   toast('You left the building.');
+   return;
+  }
+  const door=climbableBuildings.find(b=>{
+   const doorZ=b.z+b.front*(b.d/2+1.1);
+   return Math.abs(character.position.x-b.x)<2.1 &&
+          Math.abs(character.position.z-doorZ)<2.5;
+  });
+  if(door){
+   insideBuilding=door;
+   character.position.set(door.x-door.w*.0,0,door.z-door.front*(door.d/2-1.2));
+   playerVelocity.set(0,0,0);
+   toast('Welcome inside! Press E near the center to exit.');
+   return;
+  }
+  toggleDrive();
+  return;
+ }
 
- if(e.code==='Space' && !e.repeat && grounded){
+ if(e.code==='Space' && !e.repeat && grounded && !driving){
   velocityY=7;
   grounded=false;
   isJumping=true;
@@ -1120,6 +1375,46 @@ window.addEventListener('blur',()=>{
 });
 
 function updateMovement(dt){
+ if(driving){
+  const accelerating=keys.KeyW||keys.ArrowUp;
+  const reversing=keys.KeyS||keys.ArrowDown;
+  const steering=(keys.KeyA||keys.ArrowLeft?1:0)+(keys.KeyD||keys.ArrowRight?-1:0);
+  if(accelerating)vehicleSpeed=Math.min(vehicleMaxSpeed,vehicleSpeed+18*dt);
+  else if(reversing)vehicleSpeed=Math.max(-9,vehicleSpeed-16*dt);
+  else vehicleSpeed*=Math.exp(-2.8*dt);
+  if(Math.abs(vehicleSpeed)<.035)vehicleSpeed=0;
+
+  // A/D steer the front of the car; steering direction reverses while backing up.
+  if(steering!==0 && Math.abs(vehicleSpeed)>.15){
+   vehicleYaw+=steering*2.0*dt*Math.sign(vehicleSpeed);
+  }
+  playerVehicle.rotation.y=vehicleYaw;
+
+  // The car model points along -Z. W drives forward, S reverses.
+  const forwardX=-Math.sin(vehicleYaw);
+  const forwardZ=-Math.cos(vehicleYaw);
+  const nx=playerVehicle.position.x+forwardX*vehicleSpeed*dt;
+  const nz=playerVehicle.position.z+forwardZ*vehicleSpeed*dt;
+  const clear=(x,z)=>{
+   // Ignore small props that are too far from the car's actual body footprint;
+   // retain a compact clearance so the car can drive through streets.
+   return worldColliders.every(o=>{
+    const dx=Math.abs(x-o.x),dz=Math.abs(z-o.z);
+    if(o.building)return !(dx<o.w/2+1.15 && dz<o.d/2+2.35);
+    const r=(o.r||0)+.72;
+    return dx*dx+dz*dz>r*r;
+   });
+  };
+  if(clear(nx,nz)){
+   playerVehicle.position.x=nx;
+   playerVehicle.position.z=nz;
+  }else{
+   vehicleSpeed=0;
+  }
+  $('position').textContent=`X: ${playerVehicle.position.x.toFixed(1)} | Z: ${playerVehicle.position.z.toFixed(1)}`;
+  $('gameStatus').textContent=`Driving • ${Math.round(Math.abs(vehicleSpeed)*3.6)} km/h`;
+  return;
+ }
  const forward=new THREE.Vector3(
   -Math.sin(cameraYaw),0,-Math.cos(cameraYaw)
  );
@@ -1140,44 +1435,60 @@ function updateMovement(dt){
  const moving=direction.lengthSq()>0;
  const running=keys.ShiftLeft||keys.ShiftRight;
 
- if(moving){
-  direction.normalize();
-
-  const speed=running?7:3.5;
-  const step=direction.clone().multiplyScalar(speed*dt);
-  const radius=.42;
-  const canOccupy=(x,z)=>{
-   for(const obstacle of worldColliders){
-    const dx=x-obstacle.x, dz=z-obstacle.z;
-    const minDist=radius+obstacle.r;
+ const radius=.42;
+ const canOccupy=(x,z)=>{
+  for(const obstacle of worldColliders){
+   if(insideBuilding && obstacle.building && obstacle.x===insideBuilding.x && obstacle.z===insideBuilding.z)continue;
+   const dx=Math.abs(x-obstacle.x), dz=Math.abs(z-obstacle.z);
+   if(obstacle.building){
+    if(dx<obstacle.w/2+radius && dz<obstacle.d/2+radius)return false;
+   }else{
+    const minDist=radius+(obstacle.r||0);
     if(dx*dx+dz*dz<minDist*minDist)return false;
    }
-   return true;
-  };
-  // Resolve each axis independently to slide along obstacles instead of clipping through.
+  }
+  return true;
+ };
+
+ // Acceleration + damping removes the abrupt, stop-start feel.
+ if(moving)direction.normalize();
+ const topSpeed=running?6.2:3.1;
+ playerMoveTarget.copy(direction).multiplyScalar(topSpeed);
+ const response=moving?1-Math.exp(-13*dt):1-Math.exp(-18*dt);
+ playerVelocity.lerp(playerMoveTarget,response);
+
+ if(playerVelocity.lengthSq()>.0004){
+  const step=playerVelocity.clone().multiplyScalar(dt);
   const nextX=character.position.x+step.x;
   if(canOccupy(nextX,character.position.z))character.position.x=nextX;
+  else playerVelocity.x=0;
   const nextZ=character.position.z+step.z;
   if(canOccupy(character.position.x,nextZ))character.position.z=nextZ;
+  else playerVelocity.z=0;
 
-  // Rotate model toward movement direction
-  const angle=Math.atan2(direction.x,direction.z);
+  const travelDirection=playerVelocity.clone().normalize();
+  const angle=Math.atan2(travelDirection.x,travelDirection.z);
   const targetAngle=angle+modelForward;
-
   const difference=Math.atan2(
    Math.sin(targetAngle-character.rotation.y),
    Math.cos(targetAngle-character.rotation.y)
   );
-
-  character.rotation.y+=difference*Math.min(1,dt*12);
+  character.rotation.y+=difference*(1-Math.exp(-14*dt));
  }
 
- // Gravity
- velocityY-=18*dt;
- character.position.y+=velocityY*dt;
-
- if(character.position.y<=0){
-  character.position.y=0;
+ // Gravity and rooftop support.
+ const roofUnderfoot=climbableBuildings.find(b=>
+  Math.abs(character.position.x-b.x)<=b.w/2 &&
+  Math.abs(character.position.z-b.z)<=b.d/2 &&
+  character.position.y>=b.height-.15
+ );
+ const groundLevel=roofUnderfoot?roofUnderfoot.height+.38:0;
+ if(character.position.y>groundLevel || velocityY>0){
+  velocityY-=18*dt;
+  character.position.y+=velocityY*dt;
+ }
+ if(character.position.y<=groundLevel){
+  character.position.y=groundLevel;
   velocityY=0;
   grounded=true;
   isJumping=false;
@@ -1205,20 +1516,43 @@ function updateMovement(dt){
 
 // THIRD-PERSON DELAYED FOLLOW CAMERA
 function updateCamera(dt){
-  const target=character.position.clone();
-  target.y+=1.15;
+  // Inside a building: switch smoothly to first-person at the character's eye level.
+  // Outside (and while driving): keep the normal third-person follow camera below.
+  if(insideBuilding && !driving){
+    const eyePosition=new THREE.Vector3(
+      character.position.x,
+      character.position.y+1.62,
+      character.position.z
+    );
+    const lookDirection=new THREE.Vector3(
+      -Math.sin(cameraYaw)*Math.cos(cameraPitch),
+      Math.sin(cameraPitch),
+      -Math.cos(cameraYaw)*Math.cos(cameraPitch)
+    );
+    const firstPersonLook=eyePosition.clone().add(lookDirection);
+    camera.position.lerp(eyePosition,1-Math.exp(-18*dt));
+    camera.lookAt(firstPersonLook);
+    cameraTarget.copy(firstPersonLook);
+    cameraCollisionTimer=0;
+    cachedCameraAllowedLength=0;
+    return;
+  }
+
+  const target=(driving?playerVehicle.position:character.position).clone();
+  target.y+=driving?1.25:1.15;
 
   // Idle: preserve free mouse orbit. While moving, recenter behind the character.
   const movingNow=(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||
                    keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight);
   if(movingNow && autoCenter && !pointerDown){
-   const desiredYaw=character.rotation.y+Math.PI;
+   const desiredYaw=driving?vehicleYaw:(character.rotation.y+Math.PI);
    const yawDifference=Math.atan2(Math.sin(desiredYaw-cameraYaw),Math.cos(desiredYaw-cameraYaw));
    cameraYaw+=yawDifference*(1-Math.exp(-cameraFollowSpeed*dt));
   }
 
-  const horizontal=Math.cos(cameraPitch)*cameraDistance;
-  const vertical=Math.sin(cameraPitch)*cameraDistance;
+  const followDistance=driving?Math.max(cameraDistance,10):cameraDistance;
+  const horizontal=Math.cos(cameraPitch)*followDistance;
+  const vertical=Math.sin(cameraPitch)*followDistance;
 
   desiredCameraPosition.set(
     target.x+Math.sin(cameraYaw)*horizontal,
@@ -1232,15 +1566,17 @@ function updateCamera(dt){
   const wantedLength=cameraDirection.length();
   cameraDirection.normalize();
 
-  cameraRaycaster.set(target,cameraDirection);
-  cameraRaycaster.far=wantedLength;
-
-  const hits=cameraRaycaster.intersectObjects(cameraObstacleMeshes,true);
-  let allowedLength=wantedLength;
-
-  if(hits.length){
-    allowedLength=Math.max(1.25,hits[0].distance-.25);
+  cameraCollisionTimer-=dt;
+  if(cameraCollisionTimer<=0 || cachedCameraAllowedLength<=0){
+    cameraRaycaster.set(target,cameraDirection);
+    cameraRaycaster.far=wantedLength;
+    const hits=cameraRaycaster.intersectObjects(cameraObstacleMeshes,true);
+    cachedCameraAllowedLength=hits.length
+      ? Math.max(1.25,hits[0].distance-.25)
+      : wantedLength;
+    cameraCollisionTimer=.12;
   }
+  const allowedLength=Math.min(wantedLength,cachedCameraAllowedLength);
 
   const safePosition=target.clone().addScaledVector(
     cameraDirection,allowedLength
@@ -1288,6 +1624,7 @@ $('resetCamera').onclick=()=>{
  cameraYaw=0;
  cameraPitch=.25;
  cameraDistance=7;
+ cameraCollisionTimer=0;cachedCameraAllowedLength=0;
  $('cameraDistance').value=7;
 };
 
@@ -1328,10 +1665,12 @@ function drawMap(){
  mapCtx.fillStyle='#e9c45b';mapCtx.fillRect(sx(18)-3,sy(18)-3,6,6);
  npcActors.forEach(n=>{mapCtx.fillStyle='#e0a04b';mapCtx.beginPath();mapCtx.arc(sx(n.root.position.x),sy(n.root.position.z),3.2,0,Math.PI*2);mapCtx.fill();});
  importedCarActors.forEach(c=>{mapCtx.fillStyle='#d94d45';mapCtx.beginPath();mapCtx.arc(sx(c.root.position.x),sy(c.root.position.z),3.6,0,Math.PI*2);mapCtx.fill();});
- mapCtx.fillStyle='#2778ed';mapCtx.beginPath();mapCtx.arc(sx(character.position.x),sy(character.position.z),5.5,0,Math.PI*2);mapCtx.fill();
+ const mapPlayer=driving?playerVehicle.position:character.position;
+ mapCtx.fillStyle=driving?'#12a879':'#2778ed';mapCtx.beginPath();mapCtx.arc(sx(mapPlayer.x),sy(mapPlayer.z),5.5,0,Math.PI*2);mapCtx.fill();
  mapCtx.strokeStyle='#fff';mapCtx.lineWidth=2;mapCtx.stroke();
 }
 
+let lastMapDraw=0;
 // MAIN LOOP
 function animate(){
  requestAnimationFrame(animate);
@@ -1347,7 +1686,7 @@ function animate(){
 
  if(mixer)mixer.update(dt);
 
- drawMap();
+ if(clock.elapsedTime-lastMapDraw>.12){drawMap();lastMapDraw=clock.elapsedTime;}
  renderer.render(scene,camera);
 }
 
