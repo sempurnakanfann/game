@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skyline Obby 100 — Obby 3D Ultimate</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #050814;
+      --card: rgba(15, 23, 42, 0.72);
+      --border: rgba(148, 163, 184, 0.18);
+      --cyan: #38bdf8;
+      --purple: #a855f7;
+      --gold: #facc15;
+      --green: #4ade80;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    /* Animated 3D Grid Background */
+    .bg-scene {
+      position: fixed; inset: 0; z-index: -2;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56,189,248,0.18), transparent 40%),
+        radial-gradient(circle at 80% 30%, rgba(168,85,247,0.18), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(250,204,21,0.12), transparent 45%),
+        linear-gradient(180deg, #050814 0%, #0b1120 100%);
+    }
+    .grid-floor {
+      position: fixed; left: -25%; right: -25%; bottom: -18%; height: 65%;
+      z-index: -1; pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(56,189,248,0.16) 1px, transparent 1px),
+        linear-gradient(to top, rgba(168,85,247,0.18) 1px, transparent 1px);
+      background-size: 56px 56px;
+      transform: perspective(500px) rotateX(68deg);
+      animation: gridMove 8s linear infinite;
+      mask-image: linear-gradient(to top, rgba(0,0,0,0.85), transparent 85%);
+    }
+    @keyframes gridMove {
+      from { background-position: 0 0; }
+      to { background-position: 0 56px; }
+    }
+
+    /* Navbar */
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px clamp(18px, 5vw, 56px);
+      background: rgba(5, 8, 20, 0.72);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 900; font-size: 18px; letter-spacing: 0.4px;
+    }
+    .brand-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      box-shadow: 0 0 14px var(--cyan);
+    }
+    .nav-links { display: flex; gap: 22px; align-items: center; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .btn-nav {
+      background: linear-gradient(135deg, var(--cyan), #0284c7);
+      color: #020617 !important; padding: 8px 16px; border-radius: 999px;
+      font-weight: 800 !important; box-shadow: 0 0 18px rgba(56,189,248,0.35);
+    }
+    @media (max-width: 720px) {
+      .nav-links a:not(.btn-nav) { display: none; }
+    }
+
+    /* Hero */
+    .hero {
+      min-height: 86vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 54px 20px 64px;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(56,189,248,0.12);
+      border: 1px solid rgba(56,189,248,0.35);
+      margin-bottom: 18px;
+    }
+    .hero h1 {
+      font-size: clamp(36px, 7vw, 72px);
+      font-weight: 900; line-height: 1.05; max-width: 900px;
+      background: linear-gradient(135deg, #fff 20%, var(--cyan) 60%, var(--purple) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 16px;
+    }
+    .hero p {
+      font-size: clamp(14px, 2vw, 18px);
+      color: var(--muted); max-width: 620px; margin-bottom: 30px;
+    }
+    .hero-actions {
+      display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: 44px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      text-decoration: none; font-weight: 800; font-size: 15px;
+      padding: 14px 28px; border-radius: 14px; border: none; cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--gold), #f59e0b);
+      color: #020617;
+      box-shadow: 0 10px 30px rgba(250,204,21,0.35);
+    }
+    .btn-secondary {
+      background: rgba(30,41,59,0.75); color: var(--text);
+      border: 1px solid var(--border); backdrop-filter: blur(8px);
+    }
+
+    /* Quick Stats */
+    .stats {
+      display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 14px; width: min(760px, 100%);
+    }
+    @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px 12px; backdrop-filter: blur(10px);
+    }
+    .stat-num { font-size: 26px; font-weight: 900; color: var(--cyan); }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+
+    /* Sections */
+    section { padding: 72px clamp(18px, 6vw, 72px); max-width: 1200px; margin: 0 auto; }
+    .sec-head { text-align: center; margin-bottom: 42px; }
+    .sec-head span {
+      font-size: 11px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase;
+      color: var(--purple);
+    }
+    .sec-head h2 { font-size: clamp(26px, 4vw, 38px); margin-top: 6px; font-weight: 900; }
+    .sec-head p { color: var(--muted); font-size: 14px; margin-top: 8px; }
+
+    /* Features Grid */
+    .features-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;
+    }
+    .feat {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 22px; backdrop-filter: blur(10px);
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .feat:hover { transform: translateY(-4px); border-color: rgba(56,189,248,0.5); }
+    .feat-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: grid; place-items: center; font-size: 20px; margin-bottom: 14px;
+      background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.3);
+    }
+    .feat h3 { font-size: 16px; margin-bottom: 6px; }
+    .feat p { font-size: 13px; color: var(--muted); }
+
+    /* World Themes */
+    .worlds {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px;
+    }
+    .world-card {
+      border-radius: 18px; padding: 22px 18px; border: 1px solid rgba(255,255,255,0.16);
+      position: relative; overflow: hidden; min-height: 150px;
+      display: flex; flex-direction: column; justify-content: flex-end;
+    }
+    .world-card span { font-size: 11px; font-weight: 800; opacity: 0.9; text-transform: uppercase; }
+    .world-card h3 { font-size: 18px; font-weight: 900; margin-top: 2px; }
+    .w1 { background: linear-gradient(145deg, #0284c7, #60a5fa); }
+    .w2 { background: linear-gradient(145deg, #ea580c, #fb923c); }
+    .w3 { background: linear-gradient(145deg, #1e1b4b, #4f46e5); }
+    .w4 { background: linear-gradient(145deg, #7f1d1d, #dc2626); }
+    .w5 { background: linear-gradient(145deg, #020617, #581c87); }
+
+    /* CTA Banner */
+    .cta {
+      text-align: center; margin: 20px auto 70px;
+      background: linear-gradient(135deg, rgba(14,116,144,0.35), rgba(88,28,135,0.4));
+      border: 1px solid rgba(56,189,248,0.35);
+      border-radius: 26px; padding: 52px 24px; backdrop-filter: blur(12px);
+    }
+    .cta h2 { font-size: clamp(24px, 4vw, 36px); font-weight: 900; margin-bottom: 10px; }
+    .cta p { color: #cbd5e1; margin-bottom: 24px; font-size: 14px; }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 20px; text-align: center;
+      color: var(--muted); font-size: 12px;
+    }
+
+    /* Controls Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.8);
+      backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center;
+      z-index: 60; padding: 16px;
+    }
+    .modal-card {
+      background: #0f172a; border: 1px solid var(--border);
+      border-radius: 20px; padding: 24px; width: min(440px, 100%);
+    }
+    .modal-card h3 { color: var(--gold); margin-bottom: 14px; font-size: 18px; }
+    .key-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px;
+    }
+    kbd {
+      background: #1e293b; border: 1px solid rgba(255,255,255,0.2);
+      padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; color: var(--cyan);
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-scene"></div>
+  <div class="grid-floor"></div>
+
+  <!-- Navbar -->
+  <nav>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <span>Skyline Obby 100</span>
+    </div>
+    <div class="nav-links">
+      <a href="#ciri">Ciri-Ciri</a>
+      <a href="#dunia">5 Dunia</a>
+      <a href="#kawalan" onclick="openModal(); return false;">Kawalan</a>
+      <a href="index.html" class="btn-nav">Main Sekarang</a>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <header class="hero">
+    <div class="pill">Obby 3D Ultimate · Edisi v3</div>
+    <h1>Lompat, Dash &amp; Takluki 100 Level 3D</h1>
+    <p>
+      Cabaran parkour 3D terus di pelayar anda. Muat naik karakter <b>.GLB</b> kegemaran sendiri,
+      elak boulder &amp; meriam laser, kumpul syiling kombo, dan lumba dengan rekod <b>Ghost</b> anda!
+    </p>
+    <div class="hero-actions">
+      <a href="index.html" class="btn btn-primary">▶ Mula Bermain</a>
+      <button class="btn btn-secondary" onclick="openModal()">Lihat Kawalan</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-num">100</div>
+        <div class="stat-label">Level Cabaran</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">5</div>
+        <div class="stat-label">Tema Dunia</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">.GLB</div>
+        <div class="stat-label">Custom Karakter</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">PC &amp; HP</div>
+        <div class="stat-label">Sokong Touch</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Features -->
+  <section id="ciri">
+    <div class="sec-head">
+      <span>Kenapa Padu?</span>
+      <h2>Ciri-Ciri Penuh Aksi</h2>
+      <p>Semua mekanik obby kegemaran dalam satu fail yang ringan dan laju.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feat">
+        <div class="feat-icon">🧑‍🚀</div>
+        <h3>Upload Model .GLB Sendiri</h3>
+        <p>Main guna Luffy, Nami, atau mana-mana karakter 3D. Lengkap dengan koleksi tersimpan &amp; sokongan animasi.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon">⚡</div>
+        <h3>Dash, Ais &amp; Conveyor</h3>
+        <p>Pecut laju guna Dash, kawal keseimbangan atas jambatan ais licin, dan redah tali sawat bergerak.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon">🪨</div>
+        <h3>Boulder &amp; Meriam Laser</h3>
+        <p>Elak bola gergasi yang bergolek laju dan peluru laser merah merentas laluan di level-level mencabar.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon">🧲</div>
+        <h3>Power-Up &amp; Shield</h3>
+        <p>Magnet syiling, Double Jump, Speed Boost, serta Shield yang menyelamatkan anda sekali bila jatuh.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon">🐾</div>
+        <h3>Kedai, Pet &amp; Quest</h3>
+        <p>Guna syiling kombo untuk beli trail neon, mahkota emas, pet terapung, atau Skip Checkpoint.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon">👻</div>
+        <h3>Ghost Replay &amp; Top 5</h3>
+        <p>Lumba dengan bayang rekod terpantas sendiri, simpan nama di papan Top 5, dan backup save code.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Worlds -->
+  <section id="dunia">
+    <div class="sec-head">
+      <span>Visual &amp; Muzik</span>
+      <h2>5 Tema Dunia Berbeza</h2>
+      <p>Latar langit, kabus, dan muzik BGM berubah secara automatik setiap 20 level.</p>
+    </div>
+    <div class="worlds">
+      <div class="world-card w1">
+        <span>Lv 1 – 20</span>
+        <h3>Langit Pagi</h3>
+      </div>
+      <div class="world-card w2">
+        <span>Lv 21 – 40</span>
+        <h3>Senja Keemasan</h3>
+      </div>
+      <div class="world-card w3">
+        <span>Lv 41 – 60</span>
+        <h3>Malam Neon</h3>
+      </div>
+      <div class="world-card w4">
+        <span>Lv 61 – 80</span>
+        <h3>Gunung Berapi</h3>
+      </div>
+      <div class="world-card w5">
+        <span>Lv 81 – 100</span>
+        <h3>Angkasa Lepas</h3>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section>
+    <div class="cta">
+      <h2>Sedia Untuk Sampai ke Trofi Level 100?</h2>
+      <p>Tiada pemasangan diperlukan. Terus main di pelayar komputer atau telefon pintar anda.</p>
+      <a href="index.html" class="btn btn-primary">🚀 Main Sekarang</a>
+    </div>
+  </section>
+
+  <footer>
+    Skyline Obby 100 · Obby 3D Ultimate v3 — Dibina dengan Three.js &amp; Web Audio API
+  </footer>
+
+  <!-- Controls Modal -->
+  <div id="ctrlModal" class="modal-bg" onclick="if(event.target===this) closeModal()">
+    <div class="modal-card">
+      <h3>Cara Main &amp; Kawalan</h3>
+      <div class="key-row"><span>Bergerak</span><kbd>W A S D / Joystick</kbd></div>
+      <div class="key-row"><span>Lompat</span><kbd>Space / Butang Lompat</kbd></div>
+      <div class="key-row"><span>Dash / Pecut</span><kbd>Shift / Butang Dash</kbd></div>
+      <div class="key-row"><span>Putar Kamera</span><kbd>Seret Skrin</kbd></div>
+      <div class="key-row"><span>Zum Kamera</span><kbd>Scroll Mouse</kbd></div>
+      <div class="key-row"><span>Respawn Checkpoint</span><kbd>R</kbd></div>
+      <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+        <button class="btn btn-secondary" style="padding:8px 16px; font-size:12px;" onclick="closeModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const modal = document.getElementById('ctrlModal');
+    function openModal() { modal.style.display = 'flex'; }
+    function closeModal() { modal.style.display = 'none'; }
+  </script>
+</body>
+</html>
